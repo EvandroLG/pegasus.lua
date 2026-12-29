@@ -61,6 +61,32 @@ describe('require', function()
     verifyHttpMethod('PUT')
   end)
 
+  test('stops reading the body if the client disconnects', function()
+    local request = getInstance({ 'POST / HTTP/1.1', 'Content-Length: 6', '' })
+    request:headers()
+    request.client.receive = function()
+      return nil, 'closed', 'abc'
+    end
+
+    assert.is_false(request:receiveBody())
+  end)
+
+  test('keeps partial data on timeout and resumes with the remaining bytes', function()
+    local request = getInstance({ 'POST / HTTP/1.1', 'Content-Length: 6', '' })
+    request:headers()
+    request.client.receive = function()
+      return nil, 'timeout', 'abc'
+    end
+    assert.equal('abc', request:receiveBody())
+
+    request.client.receive = function(_, size)
+      assert.equal(3, size)
+      return 'def'
+    end
+    assert.equal('def', request:receiveBody())
+    assert.is_false(request:receiveBody())
+  end)
+
   test('headers', function()
     local request = getInstance(
       { 'GET /Makefile?a=b&c=d&e=1&e=2 HTTP/1.1', 'a:A', 'b: \t  B \t  ', 'c: X', 'c: Y', '', 'C=3', '' }
