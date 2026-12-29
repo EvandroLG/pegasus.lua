@@ -267,6 +267,7 @@ end
 --- Receive a chunk of the request body.
 -- Ensures headers are parsed. Returns `false` when there is no body or it is fully consumed.
 -- When a socket timeout happens, any partial data is returned.
+-- Returns `false` if the connection closes before the chunk is received.
 -- @tparam[opt] number size preferred chunk size
 -- @treturn string|false chunk or false if no more content
 ---@param size number|nil
@@ -290,6 +291,10 @@ function Request:receiveBody(size)
 
   if err == 'timeout' then
     data = partial
+  end
+
+  if not data then
+    return false
   end
 
   self._contentDone = contentDone + #data
